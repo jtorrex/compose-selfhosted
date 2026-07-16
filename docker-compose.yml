@@ -17,10 +17,10 @@ services:
       - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
       - TZ=Europe/Berlin
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - /mnt/data/traefik/:/etc/traefik/
-      - /mnt/data/traefik/traefik.yml:/etc/traefik/traefik.yml
-      - /mnt/data/traefik/logs:/logs
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+      - "/mnt/data/volumes/traefik/:/etc/traefik/"
+      - "/mnt/data/volumes/traefik/traefik.yml:/etc/traefik/traefik.yml"
+      - "/mnt/data/volumes/traefik/logs:/logs"
     networks:
       - proxy
     labels:
@@ -42,9 +42,9 @@ services:
     networks:
       - proxy
     volumes:
-      - /mnt/data/shared:/srv
-      - /mnt/data/filebrowser/config/filebrowser.db:/database.db
-      - /mnt/data/filebrowser/config/.filebrowser.json:/.filebrowser.json
+      - "/mnt/data/volumes/shared:/srv"
+      - "/mnt/data/volumes/filebrowser/config/filebrowser.db:/database.db"
+      - "/mnt/data/volumes/filebrowser/config/.filebrowser.json:/.filebrowser.json"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.filebrowser.rule=Host(`${FILEBROWSER_HTTP}`)"
@@ -67,8 +67,8 @@ services:
     networks:
       - proxy
     volumes:
-      - /mnt/data/navidrome/config:/data
-      - /mnt/data/shared/music:/music:ro
+      - "/mnt/data/volumes/navidrome/config:/data"
+      - "/mnt/data/volumes/shared/music:/music:ro"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.navidrome.rule=Host(`${NAVIDROME_HTTP}`)"
@@ -85,14 +85,36 @@ services:
     restart: unless-stopped
     environment:
       - TZ=Europe/Berlin
+      - TAKE_FILE_OWNERSHIP=false
     networks:
       - proxy
     ports:
       - 5232:5232
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+      - KILL
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          pids: 50
+    healthcheck:
+      test: curl -f http://127.0.0.1:5232 || exit 1
+      interval: 30s
+      retries: 3
+    restart: unless-stopped
     volumes:
-      - /mnt/data/radicale/data:/data
-      - /mnt/data/radicale/config:/config:ro
-      - /mnt/data/radicale/config/users:/etc/radicale/users:ro
+      - "/mnt/data/volumes/radicale/data:/data"
+      - "/mnt/data/volumes/radicale/config:/config:ro"
+      - "/mnt/data/volumes/radicale/config/users:/etc/radicale/users:ro"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.radicale.rule=Host(`${RADICALE_HTTP}`)"
@@ -110,4 +132,4 @@ services:
     ports:
       - 3001:3001
     volumes:
-      - "/mnt/data/uptime-kuma/data:/app/data"
+      - "/mnt/data/volumes/uptime-kuma/data:/app/data"
