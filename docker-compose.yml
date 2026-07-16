@@ -1,0 +1,113 @@
+version: "3.8"
+
+networks:
+  proxy:
+    external: true
+
+services:
+  traefik:
+    image: traefik:latest
+    container_name: traefik
+    restart: always
+    ports:
+      - 80:80/tcp
+      - 443:443/tcp
+      - 443:443/udp
+    environment:
+      - CF_DNS_API_TOKEN=${CF_DNS_API_TOKEN}
+      - TZ=Europe/Berlin
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /mnt/data/traefik/:/etc/traefik/
+      - /mnt/data/traefik/traefik.yml:/etc/traefik/traefik.yml
+      - /mnt/data/traefik/logs:/logs
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.traefik.rule=Host(`${TRAEFIK_HTTP}`)"
+      - "traefik.http.routers.traefik.tls=true"
+      - "traefik.http.routers.traefik.tls.certresolver=resolver"
+      - "traefik.http.routers.traefik.service=api@internal"
+      - "traefik.http.routers.traefik.middlewares=auth"
+      - "traefik.http.routers.traefik.entrypoints=websecure"
+      - "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_AUTH}"
+
+  filebrowser:
+    image: filebrowser/filebrowser:latest
+    container_name: filebrowser
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Berlin
+    networks:
+      - proxy
+    volumes:
+      - /mnt/data/shared:/srv
+      - /mnt/data/filebrowser/config/filebrowser.db:/database.db
+      - /mnt/data/filebrowser/config/.filebrowser.json:/.filebrowser.json
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.filebrowser.rule=Host(`${FILEBROWSER_HTTP}`)"
+      - "traefik.http.routers.filebrowser.tls=true"
+      - "traefik.http.routers.filebrowser.tls.certresolver=resolver"
+      - "traefik.http.routers.filebrowser.entrypoints=websecure"
+      - "traefik.http.services.filebrowser.loadbalancer.server.port=80"
+      - "traefik.http.routers.filebrowser.middlewares=auth"
+      - "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_AUTH}"
+
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    environment:
+      - TZ=Europe/Berlin
+      - ND_SCANINTERVAL=1m
+      - ND_LOGLEVEL=info
+      - ND_SESSIONTIMEOUT=24h
+    restart: unless-stopped
+    networks:
+      - proxy
+    volumes:
+      - /mnt/data/navidrome/config:/data
+      - /mnt/data/shared/music:/music:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.navidrome.rule=Host(`${NAVIDROME_HTTP}`)"
+      - "traefik.http.routers.navidrome.tls=true"
+      - "traefik.http.routers.navidrome.tls.certresolver=resolver"
+      - "traefik.http.routers.navidrome.entrypoints=websecure"
+      - "traefik.http.services.navidrome.loadbalancer.server.port=4533"
+      - "traefik.http.routers.navidrome.middlewares=auth"
+      - "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_AUTH}"
+
+  radicale:
+    image: tomsquest/docker-radicale:latest
+    container_name: radicale
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Berlin
+    networks:
+      - proxy
+    ports:
+      - 5232:5232
+    volumes:
+      - /mnt/data/radicale/data:/data
+      - /mnt/data/radicale/config:/config:ro
+      - /mnt/data/radicale/config/users:/etc/radicale/users:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.radicale.rule=Host(`${RADICALE_HTTP}`)"
+      - "traefik.http.routers.radicale.tls=true"
+      - "traefik.http.routers.radicale.tls.certresolver=resolver"
+      - "traefik.http.routers.radicale.entrypoints=websecure"
+      - "traefik.http.services.radicale.loadbalancer.server.port=5232"
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:latest
+    container_name: uptime-kuma
+    restart: always
+    environment:
+      - TZ=Europe/Berlin
+    ports:
+      - 3001:3001
+    volumes:
+      - "/mnt/data/uptime-kuma/data:/app/data"
