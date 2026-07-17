@@ -89,7 +89,7 @@ services:
     networks:
       - proxy
     ports:
-      - 5232:5232
+      - 127.0.0.1:5232:5232
     init: true
     read_only: true
     security_opt:
@@ -122,6 +122,28 @@ services:
       - "traefik.http.routers.radicale.tls.certresolver=resolver"
       - "traefik.http.routers.radicale.entrypoints=websecure"
       - "traefik.http.services.radicale.loadbalancer.server.port=5232"
+
+  linkding:
+    container_name: linkding
+    image: sissbruecker/linkding:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      - proxy
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - "/mnt/data/volumes/linkding:/etc/linkding/data"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.linkding.rule=Host(`${LINKDING_HTTP}`)"
+      - "traefik.http.routers.linkding.tls=true"
+      - "traefik.http.routers.linkding.tls.certresolver=resolver"
+      - "traefik.http.routers.linkding.entrypoints=websecure"
+      - "traefik.http.services.linkding.loadbalancer.server.port=9090"
+      #- "traefik.http.routers.linkding.middlewares=auth"
+      #- "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_AUTH}"
 
   uptime-kuma:
     image: louislam/uptime-kuma:latest
