@@ -198,4 +198,5 @@ services:
       - "traefik.http.routers.openwebui.tls.certresolver=resolver"
       - "traefik.http.routers.openwebui.entrypoints=websecure"
       - "traefik.http.services.openwebui.loadbalancer.server.port=8080"
-        #- "traefik.http.routers.openwebui.middlewares=auth"
+      - "traefik.http.middlewares.openwebui-allow.ipallowlist.sourcerange=${IP_ALLOW_LIST}"
+      - "traefik.http.routers.openwebui.middlewares=openwebui-allow"
