@@ -25,6 +25,7 @@ services:
       - proxy
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
       - "traefik.http.routers.traefik.rule=Host(`${TRAEFIK_HTTP}`)"
       - "traefik.http.routers.traefik.tls=true"
       - "traefik.http.routers.traefik.tls.certresolver=resolver"
@@ -47,14 +48,14 @@ services:
       - "/mnt/data/volumes/filebrowser/config/.filebrowser.json:/.filebrowser.json"
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
       - "traefik.http.routers.filebrowser.rule=Host(`${FILEBROWSER_HTTP}`)"
       - "traefik.http.routers.filebrowser.tls=true"
       - "traefik.http.routers.filebrowser.tls.certresolver=resolver"
       - "traefik.http.routers.filebrowser.entrypoints=websecure"
       - "traefik.http.services.filebrowser.loadbalancer.server.port=80"
       - "traefik.http.routers.filebrowser.middlewares=auth"
-      - "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_AUTH}"
-
+  
   navidrome:
     image: deluan/navidrome:latest
     container_name: navidrome
@@ -71,13 +72,13 @@ services:
       - "/mnt/data/volumes/shared/music:/music:ro"
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
       - "traefik.http.routers.navidrome.rule=Host(`${NAVIDROME_HTTP}`)"
       - "traefik.http.routers.navidrome.tls=true"
       - "traefik.http.routers.navidrome.tls.certresolver=resolver"
       - "traefik.http.routers.navidrome.entrypoints=websecure"
       - "traefik.http.services.navidrome.loadbalancer.server.port=4533"
       - "traefik.http.routers.navidrome.middlewares=auth"
-      - "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_AUTH}"
 
   radicale:
     image: tomsquest/docker-radicale:latest
@@ -88,8 +89,6 @@ services:
       - TAKE_FILE_OWNERSHIP=false
     networks:
       - proxy
-    ports:
-      - 127.0.0.1:5232:5232
     init: true
     read_only: true
     security_opt:
@@ -101,22 +100,17 @@ services:
       - SETGID
       - CHOWN
       - KILL
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-          pids: 50
     healthcheck:
       test: curl -f http://127.0.0.1:5232 || exit 1
       interval: 30s
       retries: 3
-    restart: unless-stopped
     volumes:
       - "/mnt/data/volumes/radicale/data:/data"
       - "/mnt/data/volumes/radicale/config:/config:ro"
       - "/mnt/data/volumes/radicale/config/users:/etc/radicale/users:ro"
     labels:
       - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
       - "traefik.http.routers.radicale.rule=Host(`${RADICALE_HTTP}`)"
       - "traefik.http.routers.radicale.tls=true"
       - "traefik.http.routers.radicale.tls.certresolver=resolver"
@@ -131,19 +125,17 @@ services:
       - .env
     networks:
       - proxy
-    ports:
-      - "127.0.0.1:9090:9090"
     volumes:
       - "/mnt/data/volumes/linkding:/etc/linkding/data"
     labels:
+      - "traefik.docker.network=proxy"
       - "traefik.enable=true"
       - "traefik.http.routers.linkding.rule=Host(`${LINKDING_HTTP}`)"
       - "traefik.http.routers.linkding.tls=true"
       - "traefik.http.routers.linkding.tls.certresolver=resolver"
       - "traefik.http.routers.linkding.entrypoints=websecure"
       - "traefik.http.services.linkding.loadbalancer.server.port=9090"
-      #- "traefik.http.routers.linkding.middlewares=auth"
-      #- "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_AUTH}"
+      - "traefik.http.routers.linkding.middlewares=auth"
 
   uptime-kuma:
     image: louislam/uptime-kuma:latest
@@ -151,7 +143,59 @@ services:
     restart: always
     environment:
       - TZ=Europe/Berlin
-    ports:
-      - 3001:3001
+    networks:
+      - proxy
     volumes:
       - "/mnt/data/volumes/uptime-kuma/data:/app/data"
+    labels:
+    - "traefik.enable=true"
+    - "traefik.docker.network=proxy"
+    - "traefik.http.routers.uptime-kuma.rule=Host(`${UPTIMEKUMA_HTTP}`)"
+    - "traefik.http.routers.uptime-kuma.entrypoints=websecure"
+    - "traefik.http.routers.uptime-kuma.tls=true"
+    - "traefik.http.routers.uptime-kuma.tls.certresolver=resolver"
+    - "traefik.http.services.uptime-kuma.loadbalancer.server.port=3001"
+    - "traefik.http.middlewares.uptime-allow.ipallowlist.sourcerange=${IP_ALLOW_LIST}"
+    - "traefik.http.routers.uptime-kuma.middlewares=uptime-allow"
+
+  koinsight:
+    container_name: koinsight
+    image: ghcr.io/ko-insight/koinsight:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      - proxy
+    volumes:
+      - "/mnt/data/volumes/koinsight:/app/data"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.koinsight.rule=Host(`${KOINSIGHT_HTTP}`)"
+      - "traefik.http.routers.koinsight.tls=true"
+      - "traefik.http.routers.koinsight.tls.certresolver=resolver"
+      - "traefik.http.routers.koinsight.entrypoints=websecure"
+      - "traefik.http.services.koinsight.loadbalancer.server.port=3000"
+      - "traefik.http.routers.koinsight.middlewares=auth"
+      - "traefik.http.middlewares.koinsight-allow.ipallowlist.sourcerange=${IP_ALLOW_LIST}"
+      - "traefik.http.routers.koinsight.middlewares=auth,koinsight-allow"
+
+  openwebui:
+    container_name: openwebui
+    image: ghcr.io/open-webui/open-webui:main
+    restart: unless-stopped
+    env_file:
+      - .env
+    networks:
+      - proxy
+    volumes:
+      - "/mnt/data/volumes/openwebui:/app/backend/data"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.openwebui.rule=Host(`${OPENWEBUI_HTTP}`)"
+      - "traefik.http.routers.openwebui.tls=true"
+      - "traefik.http.routers.openwebui.tls.certresolver=resolver"
+      - "traefik.http.routers.openwebui.entrypoints=websecure"
+      - "traefik.http.services.openwebui.loadbalancer.server.port=8080"
+        #- "traefik.http.routers.openwebui.middlewares=auth"
